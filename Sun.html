@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Для тебе, сонце</title>
+<style>
+html, body {
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  background:black;
+  height:100%;
+}
+canvas { position:absolute; top:0; left:0; display:block; }
+.word {
+  position:absolute;
+  color:#ffb6c1;
+  font-size:32px;
+  font-family:'Brush Script MT', cursive;
+  pointer-events:none;
+  white-space:nowrap;
+  text-shadow: 0 0 8px #d80e73;
+  opacity:0;
+  transform:translate(-50%, -50%);
+  transition: opacity 1.5s ease-out, transform 1.5s ease-out;
+}
+#musicBtn {
+  position:fixed;
+  top:20px;
+  right:20px;
+  z-index:10;
+  background:rgba(255,182,193,0.7);
+  border:none;
+  padding:10px 20px;
+  font-size:16px;
+  border-radius:10px;
+  cursor:pointer;
+  color:white;
+}
+
+</style>
+</head>
+<body>
+<canvas id="background"></canvas>
+<canvas id="effects"></canvas>
+<button id="musicBtn">Play/Pause</button>
+<audio id="bgMusic" loop>
+  <source src="music.mp3" type="audio/mpeg">
+</audio>
+<script>
+  
+const bg = document.getElementById('background');
+const fx = document.getElementById('effects');
+const bgCtx = bg.getContext('2d');
+const fxCtx = fx.getContext('2d');
+bg.width = fx.width = window.innerWidth;
+bg.height = fx.height = window.innerHeight;
+
+// --- Звёздное небо ---
+let stars = [];
+for(let i=0;i<400;i++){
+  stars.push({x:Math.random()*bg.width,y:Math.random()*bg.height,r:Math.random()*1.5,d:Math.random()*0.2});
+}
+function drawStars(){
+  bgCtx.fillStyle='black';
+  bgCtx.fillRect(0,0,bg.width,bg.height);
+  for(let s of stars){
+    bgCtx.beginPath();
+    bgCtx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    bgCtx.fillStyle='white';
+    bgCtx.fill();
+    s.y += s.d;
+    if(s.y>bg.height)s.y=0;
+  }
+}
+
+// --- Фейерверки-сердца (ракета -> взрыв) ---
+let rockets=[];
+let particles=[];
+function createRocket(){
+  rockets.push({x:Math.random()*fx.width,y:fx.height,vx:0,vy:-2- Math.random()*2, exploded:false, targetY:Math.random()*fx.height*0.5+fx.height*0.2});
+}
+function createHeart(x,y){
+  for(let angle=0;angle<Math.PI*2;angle+=0.1){
+    let px = 16*Math.pow(Math.sin(angle),3);
+    let py = 13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle);
+    particles.push({x:x,y:y,dx:px/3,dy:-py/3,life:60});
+  }
+}
+
+// --- Дождь сердечек ---
+let hearts=[];
+function spawnHearts(){
+  if(Math.random()<0.05){
+    hearts.push({x:Math.random()*fx.width,y:0,dy:1+Math.random()*2});
+  }
+}
+
+// --- Слова ---
+const words=['Сонечко','Зайка','Ти найгарніша','Люблю','Обожнюю твою улибку','Ти найкраща','Ти наймиліша','Ти наймиліша','Ти надзвичайно ніжна','Забіяка'];
+function createWord(x,y){
+  const w=document.createElement('div');
+  w.className='word';
+  w.style.left=x+'px';
+  w.style.top=y+'px';
+  w.innerText=words[Math.floor(Math.random()*words.length)];
+  document.body.appendChild(w);
+  requestAnimationFrame(()=>{w.style.opacity=1; w.style.transform='translate(-50%, -150%)';});
+  setTimeout(()=>{w.remove();},2000);
+}
+
+fx.addEventListener('click',e=>{
+  rockets.push({x:e.clientX,y:fx.height,vx:0,vy:-3,exploded:false,targetY:e.clientY});
+  createWord(e.clientX,e.clientY);
+});
+
+// --- Музыка ---
+
+const music= document.getElementById('bgMusic');
+
+// Автозапуск музыки при первом клике на экран
+function startMusicOnce() {
+    music.play();
+    window.removeEventListener('click', startMusicOnce);
+}
+window.addEventListener('click', startMusicOnce);
+
+// Если хочешь, кнопка Play/Pause можно оставить на всякий случай
+document.getElementById('musicBtn').onclick = () => { 
+    if(music.paused) music.play(); 
+    else music.pause(); 
+};
+// --- Анимация ---
+function animate(){
+  drawStars();
+  fxCtx.clearRect(0,0,fx.width,fx.height);
+
+  // Ракеты
+  let newRockets=[];
+  for(let r of rockets){
+    if(!r.exploded){
+      r.x+=r.vx; r.y+=r.vy;
+      fxCtx.beginPath(); fxCtx.arc(r.x,r.y,2,0,Math.PI*2); fxCtx.fillStyle='pink'; fxCtx.fill();
+      if(r.y<=r.targetY){ r.exploded=true; createHeart(r.x,r.y); }
+      else newRockets.push(r);
+    }
+  }
+  rockets=newRockets;
+
+  // Частицы взрыва
+  let newParticles=[];
+  for(let p of particles){
+    fxCtx.beginPath(); fxCtx.arc(p.x,p.y,2,0,Math.PI*2); fxCtx.fillStyle='pink'; fxCtx.fill();
+    p.x+=p.dx*0.5; p.y+=p.dy*0.5; p.dy+=0.03; p.life--;
+    if(p.life>0)newParticles.push(p);
+  }
+  particles=newParticles;
+
+  // Дождь сердечек
+  spawnHearts();
+  let newHearts=[];
+  for(let h of hearts){
+    fxCtx.beginPath(); fxCtx.font='16px Arial'; fxCtx.fillStyle='red'; fxCtx.fillText('❤',h.x,h.y);
+    h.y+=h.dy;
+    if(h.y<fx.height)newHearts.push(h);
+  }
+  hearts=newHearts;
+
+  // Создание ракет автоматически
+  if(Math.random()<0.0) createRocket();
+
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
